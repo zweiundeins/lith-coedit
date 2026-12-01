@@ -135,6 +135,59 @@ test('readonly applies frames, sends nothing, and resumes', async () => {
 	for (const t of [a, b]) t.session.destroy()
 })
 
+test('a commit in flight when the session pauses goes out again on resume, once, before new steps', async () => {
+	const auth = new Authority({ schema, doc: seedDoc })
+	const a = new Tab(auth, 'a'), b = new Tab(auth, 'b')
+	a.type('held')
+	// The pause lands before the post: the server refuses the commit.
+	auth.tabs.get('a').force = 'readonly'
+	auth.touch()
+	a.frame()
+	b.type('theirs')
+	await settle([a, b])
+	assert.equal(a.session.stopped, 'readonly')
+	assert.ok(a.session.inflight, 'the refused commit is held while paused')
+	assert.ok(!auth.doc.textContent.includes('held'))
+	const held = a.types('commit')[0].ref
+	auth.tabs.get('a').force = null
+	auth.touch()
+	a.frame()
+	a.type('after')
+	await settle([a, b])
+	assert.equal(a.types('resumed').length, 1)
+	assert.equal(a.session.unsaved(), 0)
+	assert.equal(auth.doc.textContent, b.view.state.doc.textContent)
+	assert.ok(auth.doc.textContent.includes('held') && auth.doc.textContent.includes('after'))
+	assert.ok(auth.doc.textContent.indexOf('held') < auth.doc.textContent.indexOf('after'))
+	const after = a.types('commit').filter((c) => c.ref !== held)
+	assert.ok(after.length > 0)
+	const firstAfter = a.events.findIndex(([t, d]) => t === 'commit' && d.ref !== held)
+	const lastHeld = a.events.findLastIndex(([t, d]) => t === 'commit' && d.ref === held)
+	assert.ok(lastHeld < firstAfter, 'the held commit goes out before the new steps')
+	assert.equal(auth.stats.deduped, 0)
+	for (const t of [a, b]) t.session.destroy()
+})
+
+test('a commit confirmed during the pause is not sent again on resume', async () => {
+	const auth = new Authority({ schema, doc: seedDoc })
+	const a = new Tab(auth, 'a')
+	a.type('sent')
+	await tick(10) // the post reaches the server, which applies it
+	auth.tabs.get('a').force = 'readonly'
+	auth.touch()
+	await settle([a]) // the pause and the confirmation arrive together
+	assert.equal(a.session.stopped, 'readonly')
+	assert.equal(a.session.inflight, null)
+	auth.tabs.get('a').force = null
+	auth.touch()
+	await settle([a])
+	assert.equal(a.types('resumed').length, 1)
+	assert.equal(a.types('commit').length, 1)
+	assert.equal(auth.stats.deduped, 0)
+	assert.equal(a.session.unsaved(), 0)
+	a.session.destroy()
+})
+
 test('insertNode goes out in the normal commit, with its id', async () => {
 	const auth = new Authority({ schema, doc: seedDoc })
 	const a = new Tab(auth, 'a', [idPlugin({ ids: { photo: 'id' }, make: () => 'ph1' })])

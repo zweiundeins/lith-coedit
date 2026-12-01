@@ -69,6 +69,7 @@ export class Authority {
 	commit({ tab, epoch, base, ref, steps }) {
 		const t = this.tabs.get(tab)
 		if (!t?.row || epoch !== this.epoch) return 409
+		if (t.force === 'readonly') return 409 // a paused tab's commit is refused, as the server does
 		if (this.refs.has(ref)) {
 			this.stats.deduped++
 			return 204

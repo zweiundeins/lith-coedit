@@ -50,7 +50,7 @@ Extracted from [tickit](https://github.com/zweiundeins/tickit) (`internal/collab
 | `comments` | Optional: `{v, list: [{id, from, to} \| {id, node}]}`: inline comments on a range of text at version `v`, drawn as highlights and mapped like carets, or on a node by its stable id (prosemirror-go's `IDs`), drawn on the node's element; a node anchor needs no mapping and is gone with the node. Like `carets`, it may come from a shared view of the subject rather than the tab's frame (a signal the host's attribute follows, kept through the tab's frames by `data-preserve-attr`): one render then serves every editor, and `v` places the ranges whichever frame arrives first. |
 | `state` | `ok`, `gap` (the tab's version was folded away), `reset` (another epoch, or the tab's row is gone), `gone` (the subject was removed) or `readonly`. |
 | `refusal` | `{"ref", "message"}` for a commit the writer refused (the editor takes its steps out), or plain text to show. Each ref is handled once, so the row may keep it. |
-| `readonly` | Present: read-only. The editor keeps applying `batches`, sends nothing and keeps the person's unsaved text. |
+| `readonly` | Present: read-only. The editor keeps applying `batches`, sends nothing and keeps the person's unsaved text. When it goes, a commit that was in flight at the pause goes out again first, with its ref, before any new steps. |
 
 The page's GET puts the document at version `base` into the script element; later frames leave it empty and the morph keeps the old one, as it keeps `.pm-mount`, where ProseMirror edits in light DOM.
 

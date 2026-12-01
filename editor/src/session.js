@@ -245,11 +245,15 @@ export class Session {
 		this.emit('stopped', { state, unsaved: this.unsaved() })
 	}
 
+	// resume ends a readonly pause. A commit the pause held (its post was
+	// refused, or its timer stopped) goes out again first; a commit that
+	// was confirmed or refused during the pause has left inflight already.
 	resume() {
 		this.stopped = null
 		this.emit('resumed', {})
 		this.view.setProps({})
-		this.send()
+		if (this.inflight) this.resend()
+		else this.send()
 	}
 
 	// presence sends our selection at the confirmed version, at most every
