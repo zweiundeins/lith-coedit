@@ -2,7 +2,7 @@
 
 Until 1.0, a minor release may change the API; its entry says what to change in an app.
 
-## Unreleased
+## v0.2.2 (2026-12-01)
 
 - `editor/`: `Session.resume()` sends again the commit that was in flight when the session turned read-only, before any new steps. Since v0.1.0 the writer refused that commit with the pause, `resume()` sent nothing while it was held, and the editor kept its steps unsaved for good. A commit the writer confirmed or refused during the pause is not sent again.
 
